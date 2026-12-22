@@ -1,0 +1,940 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="四柱八字排盘：输入出生日期与时间，查看四柱、五行分布、日主强弱、大运与流年简评。">
+  <title>四柱命理 · 八字排盘</title>
+  <style>
+    :root {
+      --bg: #0a0f0e;
+      --panel: rgba(18, 25, 23, .92);
+      --line: rgba(213, 179, 106, .22);
+      --line-strong: rgba(213, 179, 106, .5);
+      --gold: #d8b56c;
+      --gold-light: #f3dca5;
+      --gold-dim: #ad8b4c;
+      --text: #eee8d8;
+      --muted: #9da79f;
+      --ink: #241d13;
+      --paper: #efe3ca;
+      --paper-deep: #ddcba7;
+      --vermilion: #a84437;
+      --radius: 18px;
+      --serif: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", serif;
+      --sans: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+    }
+
+    [data-el="木"] { --el: #6cb678; --el-ink: #3e7b4b; --el-soft: rgba(108, 182, 120, .16); }
+    [data-el="火"] { --el: #e06c59; --el-ink: #a94335; --el-soft: rgba(224, 108, 89, .17); }
+    [data-el="土"] { --el: #cba456; --el-ink: #806026; --el-soft: rgba(203, 164, 86, .18); }
+    [data-el="金"] { --el: #c6cdd5; --el-ink: #5d656d; --el-soft: rgba(198, 205, 213, .16); }
+    [data-el="水"] { --el: #5f9fce; --el-ink: #346c92; --el-soft: rgba(95, 159, 206, .17); }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--text);
+      font-family: var(--sans);
+      line-height: 1.65;
+      background:
+        radial-gradient(circle at 12% -8%, rgba(216, 181, 108, .16), transparent 34%),
+        radial-gradient(circle at 92% 4%, rgba(72, 118, 108, .14), transparent 30%),
+        linear-gradient(180deg, #080d0c 0%, #101715 55%, #090e0d 100%);
+      background-attachment: fixed;
+    }
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      opacity: .55;
+      background-image:
+        repeating-linear-gradient(0deg, rgba(255, 255, 255, .016) 0 1px, transparent 1px 3px),
+        repeating-linear-gradient(90deg, rgba(255, 255, 255, .01) 0 1px, transparent 1px 4px);
+    }
+    .site-header, .layout, .site-footer { position: relative; z-index: 1; }
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+    [hidden] { display: none !important; }
+
+    .site-header {
+      width: min(1160px, calc(100% - 40px));
+      margin: 0 auto;
+      padding: 36px 0 24px;
+      display: flex;
+      align-items: center;
+      gap: 18px;
+    }
+    .seal {
+      width: 58px;
+      height: 58px;
+      flex: 0 0 auto;
+      display: grid;
+      place-items: center;
+      border-radius: 10px;
+      color: #f7e6c4;
+      font: 700 30px/1 var(--serif);
+      background: linear-gradient(145deg, #bd5140, #843127);
+      box-shadow: inset 0 0 0 2px rgba(255, 230, 190, .2), 0 10px 28px rgba(132, 49, 39, .28);
+      transform: rotate(-3deg);
+    }
+    .eyebrow { margin: 0 0 2px; color: var(--gold-dim); font-size: 11px; letter-spacing: .24em; }
+    h1 {
+      margin: 0;
+      color: var(--gold-light);
+      font: 600 clamp(26px, 4vw, 38px)/1.2 var(--serif);
+      letter-spacing: .08em;
+      text-shadow: 0 2px 18px rgba(216, 181, 108, .15);
+    }
+    .subtitle { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
+
+    .layout {
+      width: min(1160px, calc(100% - 40px));
+      margin: 0 auto;
+      padding-bottom: 42px;
+      display: grid;
+      grid-template-columns: 330px minmax(0, 1fr);
+      gap: 22px;
+      align-items: start;
+    }
+    .panel {
+      position: relative;
+      background: linear-gradient(160deg, rgba(20, 28, 25, .95), rgba(13, 19, 17, .93));
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: 0 18px 45px rgba(0, 0, 0, .26), inset 0 1px 0 rgba(255, 255, 255, .03);
+    }
+    .input-panel { position: sticky; top: 20px; padding: 24px; }
+    .input-panel::before {
+      content: "";
+      position: absolute;
+      inset: 0 24px auto;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--gold), transparent);
+      opacity: .65;
+    }
+    .section-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+    .section-heading h2 { margin: 2px 0 0; color: var(--gold-light); font: 600 21px/1.3 var(--serif); letter-spacing: .06em; }
+    .kicker { margin: 0; color: var(--gold-dim); font-size: 11px; letter-spacing: .18em; }
+    .ornament { color: var(--gold-dim); font: 24px/1 var(--serif); opacity: .7; }
+
+    .form-grid { display: grid; gap: 15px; }
+    .field { display: grid; gap: 7px; }
+    .field label, .gender-field legend { padding: 0; color: #d9d1c0; font-size: 13px; letter-spacing: .04em; }
+    .field label span { margin-left: 4px; color: var(--muted); font-size: 11px; }
+    input[type="text"], input[type="date"], input[type="time"] {
+      width: 100%;
+      min-height: 46px;
+      padding: 11px 12px;
+      color: var(--text);
+      color-scheme: dark;
+      background: rgba(6, 10, 9, .55);
+      border: 1px solid rgba(255, 255, 255, .09);
+      border-radius: 11px;
+      transition: border-color .2s, box-shadow .2s, background .2s;
+    }
+    input::placeholder { color: #66716a; }
+    input[type="text"]:hover, input[type="date"]:hover, input[type="time"]:hover { border-color: var(--line-strong); }
+    input[type="text"]:focus, input[type="date"]:focus, input[type="time"]:focus {
+      outline: none;
+      border-color: var(--gold);
+      background: rgba(6, 10, 9, .8);
+      box-shadow: 0 0 0 3px rgba(216, 181, 108, .14);
+    }
+    .gender-field { min-width: 0; margin: 0; padding: 0; border: 0; }
+    .gender-field legend { margin-bottom: 7px; }
+    .segmented { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 4px; background: rgba(6, 10, 9, .55); border: 1px solid rgba(255, 255, 255, .09); border-radius: 12px; }
+    .segmented label { position: relative; cursor: pointer; }
+    .segmented input { position: absolute; opacity: 0; pointer-events: none; }
+    .segmented span { display: flex; align-items: center; justify-content: center; min-height: 38px; border-radius: 8px; color: var(--muted); font-size: 14px; transition: .2s; }
+    .segmented input:checked + span { color: var(--gold-light); background: linear-gradient(145deg, rgba(216, 181, 108, .25), rgba(216, 181, 108, .1)); box-shadow: inset 0 0 0 1px rgba(216, 181, 108, .45); }
+    .segmented input:focus-visible + span { outline: 2px solid var(--gold); outline-offset: 2px; }
+    .actions { display: grid; grid-template-columns: 1fr auto; gap: 10px; margin-top: 18px; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 46px;
+      padding: 0 16px;
+      border: 1px solid transparent;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: .08em;
+      transition: transform .18s, box-shadow .18s, background .18s;
+    }
+    .btn:hover { transform: translateY(-1px); }
+    .btn:active { transform: translateY(0); }
+    .btn:focus-visible { outline: 2px solid var(--gold-light); outline-offset: 2px; }
+    .btn-primary { color: #21190d; background: linear-gradient(135deg, #ebd094, #c89c4b); box-shadow: 0 10px 24px rgba(200, 156, 75, .24); }
+    .btn-primary:hover { box-shadow: 0 14px 30px rgba(200, 156, 75, .32); }
+    .btn-ghost { color: var(--gold-light); background: rgba(216, 181, 108, .08); border-color: var(--line-strong); }
+    .btn-ghost:hover { background: rgba(216, 181, 108, .14); }
+    .form-note { margin: 15px 0 0; color: var(--muted); font-size: 12px; line-height: 1.7; }
+    .form-error { margin-top: 12px; padding: 10px 12px; color: #ffd4cc; font-size: 13px; background: rgba(168, 68, 55, .2); border: 1px solid rgba(215, 104, 88, .35); border-radius: 10px; }
+
+    .result-area { min-width: 0; }
+    .result-stack { display: grid; gap: 18px; }
+    .paper-panel {
+      position: relative;
+      overflow: hidden;
+      padding: 24px;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 12% 18%, rgba(255, 255, 255, .55), transparent 30%),
+        repeating-linear-gradient(92deg, rgba(91, 69, 37, .028) 0 1px, transparent 1px 5px),
+        linear-gradient(140deg, var(--paper), var(--paper-deep));
+      border: 1px solid rgba(216, 181, 108, .65);
+      border-radius: var(--radius);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, .3), inset 0 0 0 4px rgba(255, 255, 255, .18);
+    }
+    .paper-panel::after { content: ""; position: absolute; inset: 7px; border: 1px solid rgba(118, 89, 44, .22); border-radius: 12px; pointer-events: none; }
+    .paper-panel > * { position: relative; z-index: 1; }
+    .overview-panel { display: flex; align-items: center; gap: 18px; }
+    .seal-mark {
+      width: 64px;
+      height: 64px;
+      flex: 0 0 auto;
+      display: grid;
+      place-items: center;
+      color: var(--vermilion);
+      font: 700 34px/1 var(--serif);
+      background: rgba(168, 68, 55, .06);
+      border: 2px solid var(--vermilion);
+      border-radius: 12px;
+      transform: rotate(-4deg);
+    }
+    .overview-main { flex: 1; min-width: 0; }
+    .overview-panel .kicker { color: #806638; }
+    .overview-panel h2 { margin: 3px 0 9px; font: 600 clamp(21px, 3vw, 27px)/1.35 var(--serif); letter-spacing: .04em; overflow-wrap: anywhere; }
+    .meta-list { display: flex; flex-wrap: wrap; gap: 7px 14px; color: #5f513a; font-size: 13px; }
+    .meta-item b { color: #2e2518; font-weight: 600; }
+    .zodiac-badge { flex: 0 0 auto; width: 86px; display: grid; justify-items: center; gap: 1px; padding: 10px 8px; border-left: 1px solid rgba(118, 89, 44, .25); }
+    .zodiac-badge span { color: #806638; font-size: 11px; letter-spacing: .2em; }
+    .zodiac-badge strong { color: var(--vermilion); font: 700 36px/1.2 var(--serif); }
+    .zodiac-badge small { color: #6f5e43; font-size: 11px; }
+
+    .pillars-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+    .pillar-card {
+      position: relative;
+      overflow: hidden;
+      display: grid;
+      gap: 8px;
+      padding: 16px 12px 13px;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 25% 10%, rgba(255, 255, 255, .55), transparent 30%),
+        repeating-linear-gradient(0deg, rgba(85, 64, 34, .026) 0 1px, transparent 1px 4px),
+        linear-gradient(155deg, #f2e7d0, #dfcda9);
+      border: 1px solid rgba(164, 132, 73, .45);
+      border-radius: 16px;
+      box-shadow: 0 14px 30px rgba(0, 0, 0, .25), inset 0 0 0 3px rgba(255, 255, 255, .18);
+    }
+    .pillar-card::before { content: ""; position: absolute; inset: 0 18% auto; height: 3px; background: var(--el); border-radius: 0 0 4px 4px; opacity: .9; }
+    .pillar-card.is-day { border-color: var(--gold); box-shadow: 0 0 0 1px rgba(216, 181, 108, .65), 0 16px 34px rgba(216, 181, 108, .16), inset 0 0 0 3px rgba(255, 255, 255, .24); }
+    .pillar-head { display: flex; align-items: center; justify-content: space-between; gap: 4px; min-height: 22px; color: #705e3f; font-size: 12px; letter-spacing: .14em; }
+    .day-badge { padding: 2px 7px; color: #fff1da; font-size: 10px; font-weight: 600; letter-spacing: .08em; background: var(--vermilion); border-radius: 999px; }
+    .char-line { display: flex; align-items: center; justify-content: center; gap: 7px; }
+    .big-char { color: #211a11; font: 700 clamp(36px, 4.2vw, 48px)/1.15 var(--serif); text-shadow: 0 1px 0 rgba(255, 255, 255, .35); }
+    .el-chip { display: inline-flex; align-items: center; justify-content: center; min-width: 23px; height: 23px; padding: 0 5px; color: var(--el-ink); font-size: 11px; font-weight: 600; background: var(--el-soft); border: 1px solid currentColor; border-radius: 7px; }
+    .pillar-footer { display: flex; align-items: center; justify-content: center; gap: 6px; padding-top: 9px; color: #756342; font-size: 12px; border-top: 1px dashed rgba(92, 70, 37, .25); }
+    .pillar-footer strong { color: #332819; font-size: 13px; letter-spacing: .06em; }
+
+    .analysis-grid { display: grid; grid-template-columns: 1.08fr .92fr; gap: 18px; }
+    .analysis-grid .panel { padding: 22px; }
+    .element-chart { display: grid; gap: 11px; }
+    .element-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) 24px; align-items: center; gap: 10px; }
+    .element-label { display: flex; align-items: center; gap: 5px; color: #e5decf; font-size: 13px; }
+    .element-glyph { width: 24px; height: 24px; display: grid; place-items: center; color: var(--el); font: 600 13px/1 var(--serif); background: var(--el-soft); border: 1px solid rgba(255, 255, 255, .08); border-radius: 50%; }
+    .element-track { height: 10px; overflow: hidden; background: rgba(255, 255, 255, .06); border-radius: 999px; box-shadow: inset 0 1px 3px rgba(0, 0, 0, .35); }
+    .element-fill { height: 100%; background: var(--el); border-radius: inherit; box-shadow: 0 0 14px var(--el-soft); transform-origin: left; animation: barGrow .7s cubic-bezier(.2, .7, .3, 1) both; }
+    .element-count { color: #c7bfae; font-size: 13px; text-align: right; font-variant-numeric: tabular-nums; }
+    .chart-note { margin: 14px 0 0; padding-top: 12px; color: var(--muted); font-size: 12px; border-top: 1px solid rgba(255, 255, 255, .07); }
+
+    .dm-hero { display: flex; align-items: center; gap: 15px; }
+    .dm-orb { width: 74px; height: 74px; flex: 0 0 auto; display: grid; place-items: center; align-content: center; color: var(--el); background: var(--el-soft); border: 1px solid var(--el); border-radius: 50%; box-shadow: 0 0 26px var(--el-soft), inset 0 0 18px rgba(0, 0, 0, .25); }
+    .dm-orb span { font: 700 32px/1 var(--serif); }
+    .dm-orb small { margin-top: 3px; color: #d7d0c2; font-size: 11px; }
+    .dm-info { min-width: 0; }
+    .dm-info h3 { margin: 2px 0 5px; color: var(--gold-light); font: 600 20px/1.3 var(--serif); }
+    .dm-desc { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.65; }
+    .strength-scale { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 16px; }
+    .strength-step { padding: 6px 4px; color: #7e8982; font-size: 11px; text-align: center; background: rgba(255, 255, 255, .025); border: 1px solid rgba(255, 255, 255, .07); border-radius: 8px; }
+    .strength-step.is-active { color: var(--gold-light); background: rgba(216, 181, 108, .12); border-color: rgba(216, 181, 108, .48); box-shadow: 0 0 18px rgba(216, 181, 108, .08); }
+    .favorable { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 14px; padding-top: 13px; border-top: 1px solid rgba(255, 255, 255, .07); }
+    .fav-label { color: var(--muted); font-size: 12px; letter-spacing: .08em; }
+    .fav-tag { width: 29px; height: 29px; display: inline-flex; align-items: center; justify-content: center; color: var(--el); font: 600 14px/1 var(--serif); background: var(--el-soft); border: 1px solid rgba(255, 255, 255, .08); border-radius: 50%; }
+
+    .readings-panel, .luck-panel, .year-panel { padding: 22px; }
+    .readings-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .reading-card { display: flex; gap: 12px; padding: 15px; background: rgba(255, 255, 255, .028); border: 1px solid rgba(255, 255, 255, .065); border-radius: 13px; }
+    .reading-seal { width: 34px; height: 34px; flex: 0 0 auto; display: grid; place-items: center; color: var(--gold-light); font: 600 17px/1 var(--serif); background: rgba(216, 181, 108, .08); border: 1px solid var(--line-strong); border-radius: 9px; }
+    .reading-card h3 { margin: 0 0 5px; color: #e8dfcc; font: 600 15px/1.4 var(--serif); letter-spacing: .05em; }
+    .reading-card p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.75; }
+
+    .luck-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+    .luck-card { position: relative; padding: 12px 9px 11px; text-align: center; background: rgba(255, 255, 255, .028); border: 1px solid rgba(255, 255, 255, .07); border-radius: 12px; }
+    .luck-card.is-current { background: linear-gradient(160deg, rgba(216, 181, 108, .14), rgba(216, 181, 108, .04)); border-color: rgba(216, 181, 108, .6); box-shadow: 0 0 22px rgba(216, 181, 108, .08); }
+    .luck-top { min-height: 18px; display: flex; align-items: center; justify-content: center; gap: 5px; color: #8f998f; font-size: 11px; }
+    .luck-top em { padding: 1px 5px; color: #221a0d; font-size: 9px; font-style: normal; font-weight: 700; background: var(--gold); border-radius: 999px; }
+    .luck-gz { display: flex; justify-content: center; gap: 3px; margin: 5px 0 4px; font: 700 25px/1.2 var(--serif); }
+    .luck-char { color: var(--el); text-shadow: 0 0 16px var(--el-soft); }
+    .luck-age { color: #a8b0a7; font-size: 11px; font-variant-numeric: tabular-nums; }
+
+    .year-panel { border-color: rgba(216, 181, 108, .34); }
+    .year-hero { display: flex; align-items: center; gap: 18px; }
+    .year-gz { flex: 0 0 auto; display: flex; gap: 4px; padding: 10px 13px; font: 700 34px/1.15 var(--serif); background: rgba(216, 181, 108, .07); border: 1px solid var(--line-strong); border-radius: 13px; }
+    .year-gz span { color: var(--el); }
+    .year-label { margin: 0 0 4px; color: var(--gold-light); font: 600 15px/1.4 var(--serif); letter-spacing: .04em; }
+    .year-comment { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.75; }
+
+    .site-footer {
+      width: min(1160px, calc(100% - 40px));
+      margin: 0 auto;
+      padding: 18px 0 30px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px 20px;
+      color: #7f8a82;
+      font-size: 12px;
+      border-top: 1px solid rgba(255, 255, 255, .06);
+    }
+    .site-footer p { margin: 0; }
+    .disclaimer { color: #a69e8d; }
+
+    @keyframes barGrow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+    @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+    .result-stack > * { animation: rise .45s ease both; }
+
+    @media (max-width: 960px) {
+      .layout { grid-template-columns: 1fr; }
+      .input-panel { position: static; }
+      .analysis-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 640px) {
+      .site-header, .layout, .site-footer { width: min(100% - 28px, 1160px); }
+      .site-header { padding-top: 24px; align-items: flex-start; }
+      .seal { width: 48px; height: 48px; font-size: 25px; }
+      .subtitle { font-size: 13px; }
+      .input-panel, .paper-panel, .analysis-grid .panel, .readings-panel, .luck-panel, .year-panel { padding: 18px; }
+      .actions { grid-template-columns: 1fr; }
+      .overview-panel { align-items: flex-start; flex-wrap: wrap; }
+      .zodiac-badge { width: auto; padding: 0 0 0 14px; }
+      .pillars-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .big-char { font-size: 42px; }
+      .readings-grid { grid-template-columns: 1fr; }
+      .luck-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .year-hero { align-items: flex-start; }
+    }
+    @media (max-width: 380px) {
+      .overview-panel .seal-mark { width: 52px; height: 52px; font-size: 28px; }
+      .zodiac-badge { padding-left: 0; text-align: left; justify-items: start; border-left: 0; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="seal" aria-hidden="true">命</div>
+    <div>
+      <p class="eyebrow">四柱八字 · 五行岁运</p>
+      <h1>四柱命理</h1>
+      <p class="subtitle">以出生时刻推演天干地支，观五行流转与岁运起伏</p>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="panel input-panel" aria-labelledby="input-title">
+      <div class="section-heading">
+        <div>
+          <p class="kicker">BIRTH INFO</p>
+          <h2 id="input-title">出生信息</h2>
+        </div>
+        <span class="ornament" aria-hidden="true">☰</span>
+      </div>
+      <form id="bazi-form" novalidate>
+        <div class="form-grid">
+          <div class="field">
+            <label for="name">姓名 <span>选填</span></label>
+            <input id="name" name="name" type="text" maxlength="20" autocomplete="name" placeholder="请输入姓名">
+          </div>
+          <div class="field">
+            <label for="date">出生日期</label>
+            <input id="date" name="date" type="date" value="1990-05-15" required>
+          </div>
+          <div class="field">
+            <label for="time">出生时间</label>
+            <input id="time" name="time" type="time" value="10:30" step="60" required>
+          </div>
+          <fieldset class="gender-field">
+            <legend>性别</legend>
+            <div class="segmented">
+              <label><input type="radio" name="gender" value="male" checked><span>男</span></label>
+              <label><input type="radio" name="gender" value="female"><span>女</span></label>
+            </div>
+          </fieldset>
+        </div>
+        <div class="actions">
+          <button class="btn btn-primary" id="chart-btn" type="button">开始排盘</button>
+          <button class="btn btn-ghost" id="sample-btn" type="button">填入示例</button>
+        </div>
+        <p class="form-note">节气采用近似日期推算；23:00 后按次日子时。未校正出生地与真太阳时。</p>
+        <div class="form-error" id="form-error" role="alert" hidden></div>
+      </form>
+    </section>
+
+    <section class="result-area" aria-label="排盘结果">
+      <div class="result-stack" id="result" hidden>
+        <section class="paper-panel overview-panel" id="overview" aria-label="命盘总览"></section>
+        <section class="pillars-grid" id="pillars" aria-label="四柱"></section>
+        <div class="analysis-grid">
+          <section class="panel" aria-labelledby="elements-title">
+            <div class="section-heading">
+              <div><p class="kicker">FIVE ELEMENTS</p><h2 id="elements-title">五行分布</h2></div>
+              <span class="ornament" aria-hidden="true">五</span>
+            </div>
+            <div class="element-chart" id="elements-chart"></div>
+          </section>
+          <section class="panel" aria-labelledby="dm-title">
+            <div class="section-heading">
+              <div><p class="kicker">DAY MASTER</p><h2 id="dm-title">日主格局</h2></div>
+              <span class="ornament" aria-hidden="true">主</span>
+            </div>
+            <div id="daymaster"></div>
+          </section>
+        </div>
+        <section class="panel readings-panel" aria-labelledby="readings-title">
+          <div class="section-heading">
+            <div><p class="kicker">INTERPRETATION</p><h2 id="readings-title">命理解读</h2></div>
+            <span class="ornament" aria-hidden="true">解</span>
+          </div>
+          <div class="readings-grid" id="readings-grid"></div>
+        </section>
+        <section class="panel luck-panel" aria-labelledby="luck-title">
+          <div class="section-heading">
+            <div><p class="kicker">TEN-YEAR LUCK</p><h2 id="luck-title">大运走势</h2></div>
+            <span class="ornament" aria-hidden="true">运</span>
+          </div>
+          <div class="luck-grid" id="luck-grid"></div>
+        </section>
+        <section class="panel year-panel" aria-labelledby="year-title">
+          <div class="section-heading">
+            <div><p class="kicker">ANNUAL FORTUNE</p><h2 id="year-title">流年简评</h2></div>
+            <span class="ornament" aria-hidden="true">岁</span>
+          </div>
+          <div id="year-content"></div>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>排盘说明：节气近似、23 点后按次日子时、未校正真太阳时。</p>
+    <p class="disclaimer">免责声明：传统文化娱乐参考，不构成人生、医疗、投资决策依据。</p>
+  </footer>
+
+  <script>
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.Bazi = factory();
+}(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+
+  var STEMS = ['甲', '乙', '丙', '丁', '戊', '己', '庚', '辛', '壬', '癸'];
+  var BRANCHES = ['子', '丑', '寅', '卯', '辰', '巳', '午', '未', '申', '酉', '戌', '亥'];
+  var ZODIAC = ['鼠', '牛', '虎', '兔', '龙', '蛇', '马', '羊', '猴', '鸡', '狗', '猪'];
+  var ELEMENTS = ['木', '火', '土', '金', '水'];
+  var STEM_EL = ['木', '木', '火', '火', '土', '土', '金', '金', '水', '水'];
+  var BRANCH_EL = ['水', '土', '木', '木', '土', '火', '火', '土', '金', '金', '土', '水'];
+  var TERMS = [
+    [1, 6, 1], [2, 4, 2], [3, 6, 3], [4, 5, 4], [5, 6, 5], [6, 6, 6],
+    [7, 7, 7], [8, 8, 8], [9, 8, 9], [10, 8, 10], [11, 7, 11], [12, 7, 0]
+  ];
+  var MAIN_QI = [9, 5, 0, 1, 4, 2, 3, 5, 6, 7, 4, 8];
+
+  function mod(n, m) {
+    return ((n % m) + m) % m;
+  }
+
+  function julianDay(y, m, d) {
+    var a = Math.floor((14 - m) / 12);
+    var yy = y + 4800 - a;
+    var mm = m + 12 * a - 3;
+    return d + Math.floor((153 * mm + 2) / 5) + 365 * yy +
+      Math.floor(yy / 4) - Math.floor(yy / 100) + Math.floor(yy / 400) - 32045;
+  }
+
+  function getYearPillar(y, m, d) {
+    var year = (m < 2 || (m === 2 && d < 4)) ? y - 1 : y;
+    return { year: year, stem: mod(year - 4, 10), branch: mod(year - 4, 12) };
+  }
+
+  function getMonthBranch(m, d) {
+    var key = m * 100 + d;
+    var branch = 0;
+    for (var i = 0; i < TERMS.length; i++) {
+      var t = TERMS[i];
+      if (key >= t[0] * 100 + t[1]) branch = t[2];
+      else break;
+    }
+    return branch;
+  }
+
+  function getMonthPillar(yearPillar, m, d) {
+    var branch = getMonthBranch(m, d);
+    var firstYin = (mod(yearPillar.stem, 5) * 2 + 2) % 10;
+    var offset = mod(branch - 2, 12);
+    return { stem: (firstYin + offset) % 10, branch: branch };
+  }
+
+  function getDayIndex(y, m, d) {
+    var offset = julianDay(y, m, d) - 2451545;
+    return { stem: mod(4 + offset, 10), branch: mod(6 + offset, 12), offset: offset };
+  }
+
+  function getTenGod(dayStem, targetStem) {
+    var dEl = ELEMENTS.indexOf(STEM_EL[dayStem]);
+    var tEl = ELEMENTS.indexOf(STEM_EL[targetStem]);
+    var samePolarity = dayStem % 2 === targetStem % 2;
+    var rel;
+    if (dEl === tEl) rel = 'same';
+    else if ((dEl + 1) % 5 === tEl) rel = 'out';
+    else if ((dEl + 2) % 5 === tEl) rel = 'wealth';
+    else if ((tEl + 2) % 5 === dEl) rel = 'officer';
+    else rel = 'resource';
+    var names = {
+      same: samePolarity ? '比肩' : '劫财',
+      out: samePolarity ? '食神' : '伤官',
+      wealth: samePolarity ? '偏财' : '正财',
+      officer: samePolarity ? '七杀' : '正官',
+      resource: samePolarity ? '偏印' : '正印'
+    };
+    return names[rel];
+  }
+
+  function tenGodGroup(god) {
+    if (god === '比肩' || god === '劫财') return '比劫';
+    if (god === '食神' || god === '伤官') return '食伤';
+    if (god === '偏财' || god === '正财') return '财星';
+    if (god === '七杀' || god === '正官') return '官杀';
+    return '印星';
+  }
+
+  function calcStrength(dayEl, pillars) {
+    var generatesMe = ELEMENTS[(ELEMENTS.indexOf(dayEl) + 4) % 5];
+    var keys = ['year', 'month', 'day', 'hour'];
+    var branchWeights = { year: 1, month: 2, day: 1, hour: 1 };
+    var support = 0;
+    var total = 0;
+    for (var i = 0; i < keys.length; i++) {
+      var p = pillars[keys[i]];
+      var wb = branchWeights[keys[i]];
+      total += 1 + wb;
+      if (p.stemElement === dayEl || p.stemElement === generatesMe) support += 1;
+      if (p.branchElement === dayEl || p.branchElement === generatesMe) support += wb;
+    }
+    var ratio = support / total;
+    return ratio > 0.55 ? '偏强' : ratio < 0.42 ? '偏弱' : '中和';
+  }
+
+  function calcFavorable(dayEl, strength, elements) {
+    var d = ELEMENTS.indexOf(dayEl);
+    var generatesMe = ELEMENTS[(d + 4) % 5];
+    var iGenerate = ELEMENTS[(d + 1) % 5];
+    var iControl = ELEMENTS[(d + 2) % 5];
+    var controlsMe = ELEMENTS[(d + 3) % 5];
+    if (strength === '偏弱') return [generatesMe, dayEl];
+    var candidates = strength === '偏强'
+      ? [iGenerate, iControl, controlsMe]
+      : ELEMENTS.filter(function (el) { return el !== dayEl; });
+    candidates.sort(function (a, b) { return elements[a] - elements[b]; });
+    return candidates.slice(0, 2);
+  }
+
+  function daysToTerm(y, m, d, hh, mm, forward) {
+    var base = julianDay(y, m, d) + (hh * 60 + mm) / 1440;
+    var prev = null;
+    var next = null;
+    for (var i = 0; i < TERMS.length; i++) {
+      var t = TERMS[i];
+      var jd = julianDay(y, t[0], t[1]);
+      if (jd <= base) prev = jd;
+      if (jd > base && next === null) next = jd;
+    }
+    if (forward) return (next === null ? julianDay(y + 1, 1, 6) : next) - base;
+    return base - (prev === null ? julianDay(y - 1, 12, 7) : prev);
+  }
+
+  var BASE_TEXT = {
+    木: [
+      '木主仁，性情温和进取，重情义与成长，偶有思虑过多或固执。',
+      '事业适合教育、文化、策划与成长型行业，凭专业和口碑积累更稳。',
+      '感情重真诚与陪伴，忌过度理想化，宜多表达现实需求。',
+      '留意肝胆、筋骨与情绪郁结，规律作息、舒展身心为宜。'
+    ],
+    火: [
+      '火主礼，热情明快、行动力强，重感染力，有时急躁易冲动。',
+      '事业适合传播、营销、创意与执行型岗位，宜耐心打磨细节。',
+      '感情热烈直接，需给彼此空间，避免情绪上头时争执。',
+      '留意心血管、睡眠与情绪波动，劳逸结合、清淡饮食。'
+    ],
+    土: [
+      '土主信，稳重包容、重承诺，做事踏实，有时偏保守或思虑过重。',
+      '事业适合管理、地产、服务与资源整合，宜稳健经营、厚积薄发。',
+      '感情重视安全感与责任，需主动表达感受，避免闷在心里。',
+      '留意脾胃、代谢与久坐，规律三餐、适度运动。'
+    ],
+    金: [
+      '金主义，果断干练、原则性强，重效率与责任，有时言语偏硬。',
+      '事业适合金融、法律、技术与管理，宜刚柔并济、重视协作。',
+      '感情重承诺与界限，需减少挑剔，多用柔和方式沟通。',
+      '留意呼吸、皮肤与肩颈，适度有氧运动并保持心情舒畅。'
+    ],
+    水: [
+      '水主智，聪慧灵动、适应力强，善观察变通，有时想法多变。',
+      '事业适合研究、贸易、咨询与信息类行业，宜聚焦目标、避免分散。',
+      '感情细腻重共鸣，需防止多虑与忽冷忽热，宜坦诚交流。',
+      '留意肾泌尿、腰膝与睡眠，注意保暖、避免熬夜。'
+    ]
+  };
+
+  var STRENGTH_TEXT = {
+    偏强: '日主偏强，主见与行动力较足，宜学会借力与释放。',
+    偏弱: '日主偏弱，宜稳扎稳打、借助团队，不宜过度消耗。',
+    中和: '日主中和，进退较有弹性，保持平衡即可。'
+  };
+
+  var MISSING_HEALTH = {
+    木: '宜多亲近自然、舒展筋骨，关注肝胆与情绪疏泄。',
+    火: '宜适度日照与有氧运动，关注心血管与情绪活力。',
+    土: '宜规律饮食、养护脾胃，减少思虑过度。',
+    金: '宜练习深呼吸、增强肺气，关注皮肤与呼吸道。',
+    水: '宜保证饮水与睡眠，关注肾泌尿与腰膝保暖。'
+  };
+
+  var GROUP_TEXT = {
+    比劫: [
+      '比劫偏显，自主意识强，重朋友与竞争，行事直接，需防主观争强。',
+      '事业宜合作开拓，但分工与财务边界要清楚，避免竞争内耗。',
+      '感情中重平等与空间，宜少些意气之争，多听伴侣想法。',
+      '注意精力透支与作息失衡，运动宜有度、忌逞强。'
+    ],
+    食伤: [
+      '食伤较显，思维活跃、表达力强，富有创意，也容易心直口快。',
+      '事业利于技术、创作、传播与创新，宜把灵感落成稳定产出。',
+      '感情重沟通与共鸣，需收敛挑剔与情绪化表达。',
+      '留意精神紧张、睡眠与咽喉消化，劳逸结合为宜。'
+    ],
+    财星: [
+      '财星较显，务实敏锐，重结果与资源安排，做事讲效率。',
+      '事业财运重经营与资源配置，适合稳健理财，避免急功近利。',
+      '感情中责任感强，但别只用物质表达关心，陪伴同样重要。',
+      '注意脾胃、饮食与过度操劳，节制应酬更有益。'
+    ],
+    官杀: [
+      '官杀较显，责任感与规矩意识强，自我要求高，抗压能力较好。',
+      '事业适合管理、制度、专业认证等路径，宜借组织平台稳步上升。',
+      '感情重承诺与稳定，需避免过度严肃或把压力带入亲密关系。',
+      '留意压力导致的睡眠、肩颈与肠胃问题，及时减压。'
+    ],
+    印星: [
+      '印星较显，善于学习思考，包容心强，重视精神与安全感。',
+      '事业适合研究、教育、咨询与幕后规划，宜避免想得多做得少。',
+      '感情重理解与照顾，宜主动沟通需求，防止过度依赖或内耗。',
+      '注意脾胃、气血与久坐少动，保持适度运动与日照。'
+    ]
+  };
+
+  function parseInput(input) {
+    if (!input || typeof input !== 'object') throw new Error('缺少出生信息');
+    var dm = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(String(input.date || ''));
+    if (!dm) throw new Error('出生日期格式应为 YYYY-MM-DD');
+    var y = Number(dm[1]);
+    var m = Number(dm[2]);
+    var d = Number(dm[3]);
+    if (m < 1 || m > 12) throw new Error('出生日期无效');
+    var leap = y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0);
+    var maxDay = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1];
+    if (d < 1 || d > maxDay) throw new Error('出生日期无效');
+    var tm = /^(\d{1,2}):(\d{2})$/.exec(String(input.time || '12:00'));
+    if (!tm) throw new Error('出生时间格式应为 HH:MM');
+    var hh = Number(tm[1]);
+    var mm = Number(tm[2]);
+    if (hh < 0 || hh > 23 || mm < 0 || mm > 59) throw new Error('出生时间无效');
+    return {
+      y: y, m: m, d: d, hh: hh, mm: mm,
+      gender: input.gender === 'female' ? 'female' : 'male'
+    };
+  }
+
+  function buildReadings(dayEl, strength, favorable, elements, dominant) {
+    var base = BASE_TEXT[dayEl];
+    var group = GROUP_TEXT[dominant];
+    var missing = ELEMENTS.filter(function (el) { return elements[el] === 0; });
+    var balance = missing.length
+      ? '命局五行缺' + missing.join('、') + '，行事宜兼顾补益与平衡。'
+      : '命局五行俱全，整体较均衡。';
+    var healthExtra = missing.length
+      ? MISSING_HEALTH[missing[0]]
+      : '五行齐备，仍需保持规律作息。';
+    return {
+      personality: base[0] + STRENGTH_TEXT[strength] + group[0] + balance,
+      career: base[1] + '喜用可多借' + favorable.join('、') + '之气，' + group[1],
+      relationship: base[2] + group[2],
+      health: base[3] + group[3] + healthExtra
+    };
+  }
+
+  function computeBazi(input) {
+    var p = parseInput(input);
+    var yp = getYearPillar(p.y, p.m, p.d);
+    var mp = getMonthPillar(yp, p.m, p.d);
+    var dp = getDayIndex(p.y, p.m, p.d);
+    var hourBranch = Math.floor((p.hh + 1) / 2) % 12;
+    var hourDayStem = p.hh >= 23 ? mod(dp.stem + 1, 10) : dp.stem;
+    var hourStem = (mod(hourDayStem, 5) * 2 + hourBranch) % 10;
+    var dayStem = dp.stem;
+    var dayEl = STEM_EL[dayStem];
+
+    function makePillar(stem, branch, god) {
+      return {
+        stem: STEMS[stem],
+        branch: BRANCHES[branch],
+        stemElement: STEM_EL[stem],
+        branchElement: BRANCH_EL[branch],
+        tenGod: god
+      };
+    }
+
+    var pillars = {
+      year: makePillar(yp.stem, yp.branch, getTenGod(dayStem, yp.stem)),
+      month: makePillar(mp.stem, mp.branch, getTenGod(dayStem, mp.stem)),
+      day: makePillar(dp.stem, dp.branch, '日主'),
+      hour: makePillar(hourStem, hourBranch, getTenGod(dayStem, hourStem))
+    };
+
+    var elements = { 木: 0, 火: 0, 土: 0, 金: 0, 水: 0 };
+    var pillarKeys = ['year', 'month', 'day', 'hour'];
+    pillarKeys.forEach(function (key) {
+      elements[pillars[key].stemElement]++;
+      elements[pillars[key].branchElement]++;
+    });
+
+    var strength = calcStrength(dayEl, pillars);
+    var favorable = calcFavorable(dayEl, strength, elements);
+    var isYang = yp.stem % 2 === 0;
+    var forward = (p.gender === 'male') === isYang;
+    var days = daysToTerm(p.y, p.m, p.d, p.hh, p.mm, forward);
+    var startAge = Math.max(1, Math.min(10, Math.round(days / 3)));
+    var luckCycles = [];
+    for (var i = 0; i < 8; i++) {
+      var shift = forward ? i + 1 : -(i + 1);
+      luckCycles.push({
+        stem: STEMS[mod(mp.stem + shift, 10)],
+        branch: BRANCHES[mod(mp.branch + shift, 12)],
+        startAge: startAge + i * 10,
+        endAge: startAge + i * 10 + 9
+      });
+    }
+
+    var groups = { 比劫: 0, 食伤: 0, 财星: 0, 官杀: 0, 印星: 0 };
+    ['year', 'month', 'hour'].forEach(function (key) {
+      groups[tenGodGroup(pillars[key].tenGod)]++;
+    });
+    pillarKeys.forEach(function (key) {
+      var branchIndex = BRANCHES.indexOf(pillars[key].branch);
+      groups[tenGodGroup(getTenGod(dayStem, MAIN_QI[branchIndex]))]++;
+    });
+    var dominant = Object.keys(groups).sort(function (a, b) {
+      return groups[b] - groups[a];
+    })[0];
+
+    var now = new Date();
+    var cy = getYearPillar(now.getFullYear(), now.getMonth() + 1, now.getDate());
+    var cyStem = STEMS[cy.stem];
+    var cyBranch = BRANCHES[cy.branch];
+    var cyGod = getTenGod(dayStem, cy.stem);
+    var cyFav = favorable.indexOf(STEM_EL[cy.stem]) >= 0 ||
+      favorable.indexOf(BRANCH_EL[cy.branch]) >= 0;
+    var cyComment = cyStem + cyBranch + '流年，' + cyGod + '透出，' +
+      (cyFav
+        ? '与喜用' + favorable.join('、') + '呼应，宜稳中求进、把握机会。'
+        : strength === '偏弱'
+          ? '外压与消耗偏多，宜守成蓄力、避免冒进。'
+          : '运势平稳中见变化，宜审时度势、量力而行。');
+
+    return {
+      pillars: pillars,
+      zodiac: ZODIAC[yp.branch],
+      elements: elements,
+      dayMaster: {
+        stem: STEMS[dayStem],
+        element: dayEl,
+        strength: strength,
+        favorable: favorable
+      },
+      luckCycles: luckCycles,
+      currentYear: { year: cy.year, stem: cyStem, branch: cyBranch, comment: cyComment },
+      readings: buildReadings(dayEl, strength, favorable, elements, dominant)
+    };
+  }
+
+  return { computeBazi: computeBazi };
+}));
+
+</script>
+  <script>
+    (function () {
+      'use strict';
+      var ELEMENTS = ['木', '火', '土', '金', '水'];
+      var STEM_EL = { 甲: '木', 乙: '木', 丙: '火', 丁: '火', 戊: '土', 己: '土', 庚: '金', 辛: '金', 壬: '水', 癸: '水' };
+      var BRANCH_EL = { 子: '水', 丑: '土', 寅: '木', 卯: '木', 辰: '土', 巳: '火', 午: '火', 未: '土', 申: '金', 酉: '金', 戌: '土', 亥: '水' };
+      var STRENGTH_COPY = {
+        偏弱: '日主能量偏弱，宜借印比生扶，稳健蓄力，避免过度消耗。',
+        中和: '日主相对中和，行运弹性较好，宜顺势调候、保持平衡。',
+        偏强: '日主能量较足，宜以食伤、财官疏导，讲究收放与协作。'
+      };
+      var PILLARS = [['year', '年柱'], ['month', '月柱'], ['day', '日柱'], ['hour', '时柱']];
+      var READINGS = [['personality', '性格特质', '性'], ['career', '事业财运', '业'], ['relationship', '感情婚姻', '缘'], ['health', '健康提示', '康']];
+      var LUCK_NAMES = ['一', '二', '三', '四', '五', '六', '七', '八'];
+
+      var form = document.getElementById('bazi-form');
+      var formError = document.getElementById('form-error');
+      var sampleBtn = document.getElementById('sample-btn');
+      var resultEl = document.getElementById('result');
+      var fields = { name: document.getElementById('name'), date: document.getElementById('date'), time: document.getElementById('time') };
+
+      function esc(value) {
+        return String(value == null ? '' : value).replace(/[&<>"']/g, function (ch) {
+          return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+        });
+      }
+
+      function gzChars(stem, branch) {
+        return '<span class="luck-char" data-el="' + STEM_EL[stem] + '">' + esc(stem) + '</span>' +
+          '<span class="luck-char" data-el="' + BRANCH_EL[branch] + '">' + esc(branch) + '</span>';
+      }
+
+      function calcAge(dateStr) {
+        var parts = String(dateStr).split('-').map(Number);
+        if (parts.length !== 3 || parts.some(isNaN)) return null;
+        var now = new Date();
+        var age = now.getFullYear() - parts[0];
+        if (now.getMonth() + 1 < parts[1] || (now.getMonth() + 1 === parts[1] && now.getDate() < parts[2])) age--;
+        return age;
+      }
+
+      function renderOverview(result, data) {
+        var title = data.name ? esc(data.name) + ' 的八字命盘' : '八字命盘';
+        var gender = data.gender === 'female' ? '女' : '男';
+        document.getElementById('overview').innerHTML =
+          '<div class="seal-mark" aria-hidden="true">命</div>' +
+          '<div class="overview-main"><p class="kicker">命盘总览</p><h2>' + title + '</h2>' +
+            '<div class="meta-list">' +
+              '<span class="meta-item">公历 <b>' + esc(data.date) + ' ' + esc(data.time) + '</b></span>' +
+              '<span class="meta-item">性别 <b>' + gender + '</b></span>' +
+              '<span class="meta-item">日主 <b>' + esc(result.dayMaster.stem + result.dayMaster.element) + '</b></span>' +
+            '</div></div>' +
+          '<div class="zodiac-badge"><span>生肖</span><strong>' + esc(result.zodiac) + '</strong><small>属' + esc(result.zodiac) + '</small></div>';
+      }
+
+      function renderPillars(result) {
+        document.getElementById('pillars').innerHTML = PILLARS.map(function (item) {
+          var key = item[0], label = item[1], p = result.pillars[key], isDay = key === 'day';
+          return '<article class="pillar-card' + (isDay ? ' is-day' : '') + '" data-el="' + p.stemElement + '">' +
+            '<div class="pillar-head"><span>' + label + '</span>' + (isDay ? '<span class="day-badge">日主</span>' : '') + '</div>' +
+            '<div class="char-line" aria-label="天干 ' + esc(p.stem) + ' ' + esc(p.stemElement) + '"><span class="big-char">' + esc(p.stem) + '</span><span class="el-chip" data-el="' + p.stemElement + '">' + esc(p.stemElement) + '</span></div>' +
+            '<div class="char-line" aria-label="地支 ' + esc(p.branch) + ' ' + esc(p.branchElement) + '"><span class="big-char">' + esc(p.branch) + '</span><span class="el-chip" data-el="' + p.branchElement + '">' + esc(p.branchElement) + '</span></div>' +
+            '<div class="pillar-footer"><span>十神</span><strong>' + esc(p.tenGod) + '</strong></div>' +
+          '</article>';
+        }).join('');
+      }
+
+      function renderElements(result) {
+        var total = ELEMENTS.reduce(function (sum, el) { return sum + result.elements[el]; }, 0) || 1;
+        var missing = ELEMENTS.filter(function (el) { return result.elements[el] === 0; });
+        var rows = ELEMENTS.map(function (el) {
+          var count = result.elements[el];
+          var pct = Math.round(count / total * 100);
+          return '<div class="element-row" data-el="' + el + '">' +
+            '<div class="element-label"><span class="element-glyph">' + el + '</span><span>' + el + '</span></div>' +
+            '<div class="element-track" role="img" aria-label="' + el + ' ' + count + ' 个"><div class="element-fill" style="width:' + pct + '%"></div></div>' +
+            '<span class="element-count">' + count + '</span></div>';
+        }).join('');
+        var note = missing.length ? '五行所缺：' + missing.join('、') + '。' : '五行俱全，分布相对均衡。';
+        document.getElementById('elements-chart').innerHTML = rows + '<p class="chart-note">' + note + '</p>';
+      }
+
+      function renderDayMaster(result) {
+        var dm = result.dayMaster;
+        var levels = ['偏弱', '中和', '偏强'].map(function (level) { return '<span class="strength-step' + (dm.strength === level ? ' is-active' : '') + '">' + level + '</span>'; }).join('');
+        var favs = dm.favorable.map(function (el) { return '<span class="fav-tag" data-el="' + el + '">' + el + '</span>'; }).join('');
+        document.getElementById('daymaster').innerHTML =
+          '<div class="dm-hero"><div class="dm-orb" data-el="' + dm.element + '"><span>' + esc(dm.stem) + '</span><small>' + esc(dm.element) + ' · 日主</small></div>' +
+          '<div class="dm-info"><h3>' + esc(dm.stem + dm.element) + ' · ' + esc(dm.strength) + '</h3><p class="dm-desc">' + esc(STRENGTH_COPY[dm.strength]) + '</p></div></div>' +
+          '<div class="strength-scale" aria-label="日主强弱：' + esc(dm.strength) + '">' + levels + '</div>' +
+          '<div class="favorable"><span class="fav-label">喜用神</span>' + favs + '</div>';
+      }
+      function renderReadings(result) {
+        document.getElementById('readings-grid').innerHTML = READINGS.map(function (item) {
+          return '<article class="reading-card"><div class="reading-seal" aria-hidden="true">' + item[2] + '</div><div><h3>' + item[1] + '</h3><p>' + esc(result.readings[item[0]]) + '</p></div></article>';
+        }).join('');
+      }
+      function renderLuck(result, birthday) {
+        var age = calcAge(birthday);
+        document.getElementById('luck-grid').innerHTML = result.luckCycles.map(function (cycle, index) {
+          var active = age !== null && age >= cycle.startAge && age <= cycle.endAge;
+          return '<div class="luck-card' + (active ? ' is-current' : '') + '"><div class="luck-top"><span>第' + (LUCK_NAMES[index] || index + 1) + '运</span>' + (active ? '<em>当前</em>' : '') + '</div>' +
+            '<div class="luck-gz">' + gzChars(cycle.stem, cycle.branch) + '</div><div class="luck-age">' + cycle.startAge + '–' + cycle.endAge + ' 岁</div></div>';
+        }).join('');
+      }
+      function renderYear(result) {
+        var year = result.currentYear;
+        document.getElementById('year-content').innerHTML =
+          '<div class="year-hero"><div class="year-gz" aria-label="' + year.year + ' 年 ' + esc(year.stem + year.branch) + '">' + gzChars(year.stem, year.branch) + '</div>' +
+          '<div><p class="year-label">' + year.year + ' 年 · ' + esc(year.stem + year.branch) + '流年</p><p class="year-comment">' + esc(year.comment) + '</p></div></div>';
+      }
+      function setError(message) {
+        formError.textContent = message || '';
+        formError.hidden = !message;
+      }
+      function readForm() {
+        var checked = form.querySelector('input[name="gender"]:checked');
+        return { name: fields.name.value.trim(), date: fields.date.value, time: fields.time.value ? fields.time.value.slice(0, 5) : '', gender: checked ? checked.value : 'male' };
+      }
+      function runChart() {
+        var data = readForm();
+        if (!data.date || !data.time) { setError('请填写完整的出生日期与出生时间。'); return; }
+        try {
+          var result = window.Bazi.computeBazi(data);
+          setError('');
+          renderOverview(result, data); renderPillars(result); renderElements(result); renderDayMaster(result);
+          renderReadings(result); renderLuck(result, data.date); renderYear(result); resultEl.hidden = false;
+        } catch (error) {
+          setError(error && error.message ? error.message : '排盘失败，请检查输入信息。');
+        }
+      }
+      form.addEventListener('submit', function (event) { event.preventDefault(); runChart(); });
+      document.getElementById('chart-btn').addEventListener('click', function () {
+        runChart();
+        if (!resultEl.hidden) resultEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+      sampleBtn.addEventListener('click', function () {
+        fields.name.value = '';
+        fields.date.value = '1990-05-15';
+        fields.time.value = '10:30';
+        form.querySelector('input[name="gender"][value="male"]').checked = true;
+        runChart();
+      });
+      runChart();
+    }());
+  </script>
+</body>
+</html>
