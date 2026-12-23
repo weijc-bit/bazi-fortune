@@ -177,6 +177,13 @@
     .form-note { margin: 15px 0 0; color: var(--muted); font-size: 12px; line-height: 1.7; }
     .form-error { margin-top: 12px; padding: 10px 12px; color: #ffd4cc; font-size: 13px; background: rgba(168, 68, 55, .2); border: 1px solid rgba(215, 104, 88, .35); border-radius: 10px; }
 
+    .today-panel { grid-column: 1 / -1; padding: 20px 24px; display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+    .today-gz { display: flex; gap: 4px; padding: 8px 14px; font: 700 38px/1.15 var(--serif); background: rgba(216,181,108,.07); border: 1px solid var(--line-strong); border-radius: 13px; }
+    .today-gz span { color: var(--el); }
+    .today-main { flex: 1; min-width: 220px; }
+    .today-main h2 { margin: 2px 0 4px; color: var(--gold-light); font: 600 20px/1.35 var(--serif); letter-spacing: .05em; }
+    .today-main p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.75; }
+    .today-main p b { color: #e5decf; font-weight: 600; }
     .result-area { min-width: 0; }
     .result-stack { display: grid; gap: 18px; }
     .paper-panel {
@@ -351,6 +358,7 @@
   </header>
 
   <main class="layout">
+    <section class="panel today-panel" id="today-panel" aria-label="今日流日"></section>
     <section class="panel input-panel" aria-labelledby="input-title">
       <div class="section-heading">
         <div>
@@ -831,6 +839,35 @@
         return age;
       }
 
+      var TODAY_TIPS = {
+        '木': ['梳理计划、学习新东西、把想法落成第一步', '急于求成、同时开太多头'],
+        '火': ['表达沟通、推进事项、见人谈事', '冲动争执、熬夜上火'],
+        '土': ['整理收尾、稳扎稳打、处理积压小事', '拖延堆积、思虑过重'],
+        '金': ['做决定、清理取舍、把标准定清楚', '言辞过硬、钻牛角尖'],
+        '水': ['思考复盘、灵活应变、留一点独处时间', '想多做少、情绪内耗']
+      };
+      function renderToday(chartResult) {
+        var now = new Date();
+        var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+        var dateStr = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
+        var week = ['日', '一', '二', '三', '四', '五', '六'][now.getDay()];
+        var r = window.Bazi.computeBazi({ date: dateStr, time: '12:00', gender: 'male' });
+        var d = r.pillars.day, y = r.pillars.year, m = r.pillars.month;
+        var tip = TODAY_TIPS[d.stemElement] || TODAY_TIPS['土'];
+        var personal = '';
+        if (chartResult && chartResult.dayMaster) {
+          var fav = chartResult.dayMaster.favorable || [];
+          personal = fav.indexOf(d.stemElement) >= 0
+            ? '今日天干属' + d.stemElement + '，正合你命盘的喜用，顺势而为即可。'
+            : '今日天干属' + d.stemElement + '，不在你命盘喜用（' + fav.join('、') + '）之中，凡事留三分余地。';
+        }
+        document.getElementById('today-panel').innerHTML =
+          '<div class="today-gz" aria-label="今日干支 ' + esc(d.stem + d.branch) + '">' + gzChars(d.stem, d.branch) + '</div>' +
+          '<div class="today-main"><p class="kicker">TODAY · 今日流日</p>' +
+          '<h2>' + now.getFullYear() + ' 年 ' + (now.getMonth() + 1) + ' 月 ' + now.getDate() + ' 日 · 星期' + week + ' · ' + esc(d.stem + d.branch) + '日</h2>' +
+          '<p>' + esc(y.stem + y.branch) + '年 · ' + esc(m.stem + m.branch) + '月，今日' + esc(d.stem) + '属' + esc(d.stemElement) + '、坐' + esc(d.branch) + '属' + esc(d.branchElement) + '。' +
+          '<b>宜</b> ' + esc(tip[0]) + '；<b>忌</b> ' + esc(tip[1]) + '。' + esc(personal) + '</p></div>';
+      }
       function renderOverview(result, data) {
         var title = data.name ? esc(data.name) + ' 的八字命盘' : '八字命盘';
         var gender = data.gender === 'female' ? '女' : '男';
@@ -916,7 +953,7 @@
           var result = window.Bazi.computeBazi(data);
           setError('');
           renderOverview(result, data); renderPillars(result); renderElements(result); renderDayMaster(result);
-          renderReadings(result); renderLuck(result, data.date); renderYear(result); resultEl.hidden = false;
+          renderReadings(result); renderLuck(result, data.date); renderYear(result); renderToday(result); resultEl.hidden = false;
         } catch (error) {
           setError(error && error.message ? error.message : '排盘失败，请检查输入信息。');
         }
@@ -926,12 +963,21 @@
         runChart();
         if (!resultEl.hidden) resultEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
       });
+      var samples = [
+        { name: '示例·男', date: '1990-05-15', time: '10:30', gender: 'male' },
+        { name: '示例·女', date: '1995-08-20', time: '14:30', gender: 'female' },
+        { name: '示例·夜生', date: '2000-01-01', time: '23:30', gender: 'male' }
+      ];
+      var sampleIdx = 0;
       sampleBtn.addEventListener('click', function () {
-        fields.name.value = '';
-        fields.date.value = '1990-05-15';
-        fields.time.value = '10:30';
-        form.querySelector('input[name="gender"][value="male"]').checked = true;
+        var s = samples[sampleIdx % samples.length];
+        sampleIdx += 1;
+        fields.name.value = s.name;
+        fields.date.value = s.date;
+        fields.time.value = s.time;
+        form.querySelector('input[name="gender"][value="' + s.gender + '"]').checked = true;
         runChart();
+        if (!resultEl.hidden) resultEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
       });
       runChart();
     }());
